@@ -8,6 +8,7 @@ const CustomRecipe = require('../models/CustomRecipe');
 const PantryItem = require('../models/PantryItem');
 const Session = require('../models/Session');
 const PasswordReset = require('../models/PasswordReset');
+const Recipe = require('../models/Recipe');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
@@ -30,6 +31,7 @@ const clearDB = async () => {
       await PantryItem.deleteMany({});
       await Session.deleteMany({});
       await PasswordReset.deleteMany({});
+      await Recipe.deleteMany({}); // Starter recipes are added again when the app is used
       console.log('Cleared all MongoDB pantry items and sessions.');
     }
   } catch (error) {

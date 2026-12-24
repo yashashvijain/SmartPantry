@@ -15,5 +15,18 @@ const connectDB = async () => {
   }
 };
 
+// Online there are no local files to fall back to, so a failed connection is an error.
+// The connection is reused while the server stays warm.
+let connecting = null;
+const connectOnline = () => {
+  if (!process.env.MONGODB_URI) return Promise.reject(new Error('MONGODB_URI is not set'));
+  process.env.USE_JSON_DB = 'false';
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  connecting ||= mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000, maxPoolSize: 5 })
+    .finally(() => { connecting = null; });
+  return connecting;
+};
+
 module.exports = connectDB;
+module.exports.connectOnline = connectOnline;
 

@@ -5,6 +5,10 @@ const { passwordProblem } = require('../utils/passwordRules');
 const { normalizeIdentity, isEmail, isPhone } = require('../utils/identity');
 const { startSession, endSession } = require('../utils/sessions');
 const { ensureRecipeStored } = require('./recipeController');
+const recipeStore = require('../utils/recipeStore');
+const { withinLimit, clientIp } = require('../utils/rateLimit');
+
+const MINUTE_MS = 60 * 1000;
 
 const isFallback = () => process.env.USE_JSON_DB !== 'false';
 
@@ -42,6 +46,10 @@ exports.registerUser = async (req, res) => {
   }
 
   try {
+    if (!(await withinLimit(`register:${clientIp(req)}`, 20, 60 * MINUTE_MS))) {
+      return res.status(429).json({ success: false, error: 'Too many new accounts from this connection. Please try again in an hour.' });
+    }
+
     const userData = {
       name,
       emailOrPhone,
@@ -82,6 +90,14 @@ exports.loginUser = async (req, res) => {
   const emailOrPhone = normalizeIdentity(req.body.emailOrPhone);
 
   try {
+    // Slows down password guessing without letting strangers lock someone else out
+    const ip = clientIp(req);
+    const isAllowed = await withinLimit(`login:${ip}`, 60, 15 * MINUTE_MS)
+      && await withinLimit(`login:${ip}:${emailOrPhone}`, 10, 15 * MINUTE_MS);
+    if (!isAllowed) {
+      return res.status(429).json({ success: false, error: 'Too many login attempts. Please try again in 15 minutes.' });
+    }
+
     const user = isFallback()
       ? jsonDb.getUserByEmailOrPhone(emailOrPhone)
       : await User.findOne({ emailOrPhone });
@@ -165,7 +181,7 @@ exports.toggleUserFavorite = async (req, res) => {
 
   try {
     // Removing an old favourite is always allowed, even if its recipe is gone
-    if (!(req.user.favorites || []).includes(recipeId) && !ensureRecipeStored(recipeId)) {
+    if (!(req.user.favorites || []).includes(recipeId) && !(await ensureRecipeStored(recipeId))) {
       return res.status(404).json({ success: false, error: 'Recipe not found.' });
     }
 
@@ -200,8 +216,8 @@ exports.postReview = async (req, res) => {
   }
 
   try {
-    ensureRecipeStored(recipeId);
-    const updatedRecipe = jsonDb.addReview(recipeId, { name, rating, comment });
+    await ensureRecipeStored(recipeId);
+    const updatedRecipe = await recipeStore.addReview(recipeId, { name, rating, comment });
     if (!updatedRecipe) {
       return res.status(404).json({ success: false, error: 'Recipe not found.' });
     }
@@ -222,7 +238,7 @@ exports.createRecipe = async (req, res) => {
   }
 
   try {
-    const newRecipe = jsonDb.addCustomRecipe({
+    const newRecipe = await recipeStore.addCustomRecipe({
       title,
       image,
       summary,

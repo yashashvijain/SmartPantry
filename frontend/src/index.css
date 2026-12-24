@@ -452,3 +452,17 @@
 /* Edge adds its own eye to password boxes; ours replaces it */
 .password-input::-ms-reveal,
 .password-input::-ms-clear { display: none; }
+
+/* Narrow phones: the amount sits above its buttons, so both have room */
+@media (max-width: 460px) {
+  .jar-quantity { flex-wrap: wrap; column-gap: 18px; row-gap: 4px; }
+  .jar-quantity-value { order: -1; width: 100%; }
+}
+
+/* Touch screens: iPhones zoom the page when a box with text under 16px is tapped */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+  .jar-tool, .jar-step { width: 32px; height: 32px; }
+  .jar-tool { position: relative; }
+  .jar-tool::after { content: ""; position: absolute; inset: -6px; }
+}

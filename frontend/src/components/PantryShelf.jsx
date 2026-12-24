@@ -94,11 +94,11 @@ const Jar = ({ item, quantity, index, isHighlighted, onRequestDelete, onAdjust, 
                   <h4 className="font-serif font-bold text-base leading-tight text-[#4A3B32] line-clamp-2 break-words mt-1.5" title={item.name}>
                     {item.name}
                   </h4>
-                  <div className="flex items-center justify-center gap-1.5 mt-2">
+                  <div className="jar-quantity flex items-center justify-center gap-1.5 mt-2">
                     <button type="button" onClick={() => onAdjust(item, -0.5)} className="jar-step" aria-label={`Use half a unit of ${item.name}`}>
                       <Minus size={12} strokeWidth={3} />
                     </button>
-                    <span className="flex items-baseline justify-center gap-0.5 text-sm font-semibold text-[#4A3B32]">
+                    <span className="jar-quantity-value flex items-baseline justify-center gap-0.5 text-sm font-semibold text-[#4A3B32]">
                       <QuantityInput item={item} quantity={quantity} onCommit={(amount) => onSetQuantity(item, amount)} />
                       <span className="text-xs text-[#7E6C5F]">{item.unit}</span>
                     </span>

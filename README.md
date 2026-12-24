@@ -2,7 +2,7 @@
 
 Keep track of the food in your kitchen, use it before it goes bad, and find something to cook with it.
 
-Built with React and Express. It runs on your own computer without a database or any API keys.
+Built with React and Express. It works on phones, tablets and computers, and runs on your own computer without a database or any API keys.
 
 ## Features
 
@@ -69,6 +69,7 @@ All settings go in `backend/.env`. Everything here is optional.
 ## Project structure
 
 ```
+api/             Runs the backend on Vercel
 backend/
   controllers/   Handles requests for pantry, recipes, users and the AI chef
   models/        MongoDB models
@@ -92,10 +93,18 @@ dev.js           Starts the backend and frontend together
 
 `node backend/scripts/clearDb.js` deletes **all** accounts, pantry items and saved recipes. This can't be undone.
 
+## Putting it online with Vercel
+
+The included `vercel.json` sets up the website and the backend together.
+
+1. Import this repository in [Vercel](https://vercel.com/new). Leave the build settings as they are.
+2. Create a free [MongoDB Atlas](https://www.mongodb.com/products/platform/atlas-database) database. Vercel can't save data in files, so sign-up and login need it.
+3. In the Vercel project, open **Settings > Environment Variables** and add `MONGODB_URI`. Add the `SMTP_*` and `GEMINI_API_KEY` settings too if you want reset emails and the AI chef.
+4. Redeploy. After that, every push to `main` updates the site.
+
 ## Security
 
 - Passwords are hashed with scrypt and need at least 8 characters, with a capital letter, a small letter, a number and a symbol.
 - Sessions use a cookie that page scripts can't read, and end on the server when you log out.
 - Reset codes work once, expire after 10 minutes and are cancelled after five wrong tries.
-
-This project is set up for local use. Before putting it online, add a limit on login attempts, serve it over HTTPS, and update the packages that `npm audit` reports.
+- Login, sign-up, reset codes and AI chef questions are limited to slow down guessing and abuse.

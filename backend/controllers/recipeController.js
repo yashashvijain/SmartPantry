@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const PantryItem = require('../models/PantryItem');
 const CustomRecipe = require('../models/CustomRecipe');
 const jsonDb = require('../utils/jsonDb');
+const recipeStore = require('../utils/recipeStore');
 
 const isFallback = () => process.env.USE_JSON_DB === 'true';
 
@@ -427,9 +428,10 @@ const mapMealDBToRecipe = (meal, pantryIngredients = []) => {
 const stableId = (text) =>
   200000 + parseInt(crypto.createHash('sha1').update(text).digest('hex').slice(0, 7), 16);
 
-const dictionaryRecipe = (key) => {
+// `saved` holds the stored recipes; a stored copy wins because it has the reviews
+const dictionaryRecipe = (key, saved) => {
   const id = stableId(`dictionary:${key}`);
-  return jsonDb.getRecipeById(id) || {
+  return saved.find(r => r.id === id) || {
     id,
     ...RECIPE_DICTIONARY[key],
     usedIngredients: [],
@@ -442,11 +444,15 @@ const dictionaryRecipe = (key) => {
 const MAX_GENERATED = 500;
 const generatedRecipes = new Map();
 
-const generatedRecipe = (query) => {
+const generatedRecipe = async (query, saved) => {
   const id = stableId(`generated:${query.toLowerCase().trim()}`);
-  const stored = jsonDb.getRecipeById(id);
+  const stored = saved.find(r => r.id === id);
   if (stored) return stored;
   const recipe = { ...generateRecipeHeuristic(query), id };
+  if (process.env.USE_JSON_DB === 'false') {
+    await recipeStore.holdRecipe(recipe);
+    return recipe;
+  }
   generatedRecipes.set(id, recipe);
   if (generatedRecipes.size > MAX_GENERATED) {
     generatedRecipes.delete(generatedRecipes.keys().next().value);
@@ -458,21 +464,30 @@ const uniqueById = (recipes) => [...new Map(recipes.map(r => [r.id, r])).values(
 
 // Saves a built-in or generated recipe the first time someone favourites or reviews it.
 // Returns undefined if the recipe is unknown.
-exports.ensureRecipeStored = (recipeId) => {
+exports.ensureRecipeStored = async (recipeId) => {
   const id = Number(recipeId);
-  const stored = jsonDb.getRecipeById(id);
+  if (!Number.isInteger(id)) return undefined;
+  const stored = await recipeStore.getRecipeById(id);
   if (stored) return stored;
-  const recipe = Object.keys(RECIPE_DICTIONARY).map(dictionaryRecipe).find(r => r.id === id)
+  const recipe = Object.keys(RECIPE_DICTIONARY).map(key => dictionaryRecipe(key, [])).find(r => r.id === id)
     || generatedRecipes.get(id);
-  if (recipe) jsonDb.saveRecipe(recipe);
-  return recipe;
+  if (recipe) {
+    await recipeStore.saveRecipe(recipe);
+    return recipe;
+  }
+  return process.env.USE_JSON_DB === 'false' ? recipeStore.keepHeldRecipe(id) : undefined;
 };
 
 // @desc    Get every saved recipe (starter, shared, favourited or reviewed)
 // @route   GET /api/recipes/library
 // @access  Private
-exports.getRecipeLibrary = (req, res) => {
-  res.status(200).json({ success: true, recipes: jsonDb.getRecipes() });
+exports.getRecipeLibrary = async (req, res) => {
+  try {
+    res.status(200).json({ success: true, recipes: await recipeStore.getRecipes() });
+  } catch (error) {
+    console.error('Recipe Library Error:', error);
+    res.status(500).json({ success: false, error: 'Server Error' });
+  }
 };
 
 // @desc    Get recipe suggestions based on pantry items or name search query
@@ -489,13 +504,14 @@ exports.searchRecipes = async (req, res) => {
 
     const items = isFallback() ? jsonDb.getItems(req.userId) : await PantryItem.find({ userId: req.userId });
     const pantryIngredients = items.map(item => item.name.trim());
+    const savedRecipes = await recipeStore.getRecipes();
 
     // 1. Specific Search Query
     if (searchQuery.trim() !== '') {
       const cleanSearch = searchQuery.toLowerCase().trim();
       console.log(`🧚 Searching for dish: "${searchQuery}"`);
 
-      let localRecipes = jsonDb.getRecipes().filter(r => 
+      let localRecipes = savedRecipes.filter(r => 
         r.title.toLowerCase().includes(cleanSearch)
       );
 
@@ -504,7 +520,7 @@ exports.searchRecipes = async (req, res) => {
       );
 
       if (matchedDictionaryKey) {
-        const dictRecipe = dictionaryRecipe(matchedDictionaryKey);
+        const dictRecipe = dictionaryRecipe(matchedDictionaryKey, savedRecipes);
         return res.status(200).json({
           success: true,
           source: 'dictionary',
@@ -539,7 +555,7 @@ exports.searchRecipes = async (req, res) => {
       return res.status(200).json({
         success: true,
         source: 'generator',
-        recipes: uniqueById([...localRecipes, generatedRecipe(searchQuery)])
+        recipes: uniqueById([...localRecipes, await generatedRecipe(searchQuery, savedRecipes)])
       });
     }
 
@@ -547,7 +563,7 @@ exports.searchRecipes = async (req, res) => {
     let finalRecipes = [];
 
     // Load custom shared recipes
-    const localRecipes = jsonDb.getRecipes();
+    const localRecipes = savedRecipes;
     finalRecipes = [...localRecipes];
 
     // If cravings parameter is provided, explicitly populate with high-demand Gen Z / Indian favorites
@@ -555,7 +571,7 @@ exports.searchRecipes = async (req, res) => {
     if (isCravings) {
       const cravingKeys = ['paneer tikka', 'chilli potato', 'loaded fries', 'creamy pasta', 'cold coffee', 'matcha', 'mojito', 'butter chicken', 'paneer', 'hot chocolate'];
       
-      const cravingRecipes = cravingKeys.filter(key => RECIPE_DICTIONARY[key]).map(dictionaryRecipe);
+      const cravingRecipes = cravingKeys.filter(key => RECIPE_DICTIONARY[key]).map(key => dictionaryRecipe(key, savedRecipes));
 
       // Shuffle if refresh is clicked
       if (isRefresh) {
@@ -618,7 +634,7 @@ exports.searchRecipes = async (req, res) => {
     }
 
     if (finalRecipes.length === 0) {
-      const dictRecipes = Object.keys(RECIPE_DICTIONARY).map(dictionaryRecipe);
+      const dictRecipes = Object.keys(RECIPE_DICTIONARY).map(key => dictionaryRecipe(key, savedRecipes));
       finalRecipes = uniqueById([...localRecipes, ...dictRecipes]);
     }
 
@@ -747,7 +763,7 @@ exports.spriteChat = async (req, res) => {
 
       reply = `✨ Ah! Scurrying down to my recipe library, I have found the culinary grimoire scroll for **${generatedRecipe.title}**! 📜\n\nI have loaded it directly into the cards below for you. Here are the key ingredients you'll need: \n${generatedRecipe.detailedIngredients.slice(0, 4).map(i => `• ${i}`).join('\n')}\n\n*Scroll down to read the full steps!* 🧚🌿`;
       
-      jsonDb.addCustomRecipe({
+      await recipeStore.addCustomRecipe({
         title: generatedRecipe.title,
         image: generatedRecipe.image,
         summary: generatedRecipe.summary,

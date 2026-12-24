@@ -477,7 +477,7 @@ const RecipeList = ({
       
       {/* Search and Filters Bar */}
       <div className="bg-[#F9F6F0] p-6 rounded-3xl border border-[#E2EBE4] space-y-4 shadow-rustic">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
           <div>
             <h3 className="font-serif text-2xl text-[#4A3B32] flex items-center gap-2">
               <ChefHat className="text-[#8F9E8B]" size={24} />
@@ -488,10 +488,10 @@ const RecipeList = ({
             </p>
           </div>
 
-          <div className="flex gap-3 w-full md:w-auto">
+          <div className="flex gap-3 w-full lg:w-auto">
             <button
               onClick={() => setIsChatOpen(!isChatOpen)}
-              className={`flex-1 md:flex-none font-semibold py-2.5 px-4 rounded-xl cursor-pointer text-xs flex items-center justify-center gap-1.5 key3d key-cream border ${
+              className={`flex-1 lg:flex-none font-semibold py-2.5 px-4 rounded-xl cursor-pointer text-xs flex items-center justify-center gap-1.5 key3d key-cream border ${
                 isChatOpen 
                   ? 'bg-[#E2EBE4] text-[#6D7E69] border-[#8F9E8B]/40'
                   : 'bg-[#FAF3E3] text-[#C87A53] border-[#C87A53]/30 hover:bg-[#FAF3E3]/80'
@@ -502,7 +502,7 @@ const RecipeList = ({
             </button>
             <button
               onClick={() => setIsWriteModalOpen(true)}
-              className="flex-1 md:flex-none key3d key-sage bg-[#8F9E8B] hover:bg-[#6D7E69] text-white font-semibold py-2.5 px-4 rounded-xl cursor-pointer text-xs flex items-center justify-center gap-1.5 shadow-sm"
+              className="flex-1 lg:flex-none key3d key-sage bg-[#8F9E8B] hover:bg-[#6D7E69] text-white font-semibold py-2.5 px-4 rounded-xl cursor-pointer text-xs flex items-center justify-center gap-1.5 shadow-sm"
             >
               <PlusCircle size={15} />
               Write Recipe

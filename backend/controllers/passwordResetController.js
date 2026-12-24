@@ -8,6 +8,7 @@ const { normalizeIdentity, isEmail } = require('../utils/identity');
 const { startSession, endAllSessions } = require('../utils/sessions');
 const { isMailConfigured, sendResetCode } = require('../utils/mailer');
 const { publicUser, isFilledString } = require('./userController');
+const { withinLimit, clientIp } = require('../utils/rateLimit');
 
 const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
@@ -60,6 +61,13 @@ exports.forgotPassword = async (req, res) => {
   requestTimes.set(address, [...(requestTimes.get(address) || []), Date.now()]);
 
   try {
+    // Shared between servers online, where the times above are only known to one of them
+    const isAllowed = await withinLimit(`reset:${address}`, MAX_CODES_PER_HOUR, HOUR_MS)
+      && await withinLimit(`reset-ip:${clientIp(req)}`, 20, HOUR_MS);
+    if (!isAllowed) {
+      return res.status(429).json({ success: false, error: 'Too many codes requested. Please try again in an hour.' });
+    }
+
     const user = await findUser(address);
     if (user) {
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');

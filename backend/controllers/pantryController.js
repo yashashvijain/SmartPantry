@@ -49,7 +49,7 @@ exports.updatePantryItem = async (req, res) => {
     const item = isFallback()
       ? jsonDb.updateItem(req.userId, req.params.id, changes)
       : await PantryItem.findOneAndUpdate({ _id: req.params.id, userId: req.userId }, changes, {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         });
     if (!item) {

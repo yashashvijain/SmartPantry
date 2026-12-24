@@ -1,5 +1,6 @@
 const axios = require('axios');
 const { RECIPE_DICTIONARY } = require('./recipeController');
+const { withinLimit } = require('../utils/rateLimit');
 
 // Elite, friendly Indian-Western Fusion Chef System Prompt
 const SYSTEM_PROMPT = `You are an elite, friendly Indian-Western fusion chef.
@@ -11,6 +12,7 @@ const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_MESSAGE_LENGTH = 2000;
 const HISTORY_LENGTH = 12;
+const MESSAGES_PER_HOUR = 40;
 
 const getApiKey = () => {
   const key = (process.env.GEMINI_API_KEY || '').trim();
@@ -324,6 +326,10 @@ exports.chatWithAiChef = async (req, res) => {
   }
 
   try {
+    if (!(await withinLimit(`chef:${req.userId}`, MESSAGES_PER_HOUR, 60 * 60 * 1000))) {
+      return res.status(429).json({ success: false, error: 'You have asked a lot of questions this hour. Please try again later.' });
+    }
+
     const contents = history
       .filter(entry => typeof entry?.text === 'string' && entry.text.trim())
       .slice(-HISTORY_LENGTH)
