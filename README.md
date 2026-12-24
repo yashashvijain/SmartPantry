@@ -2,6 +2,8 @@
 
 Keep track of the food in your kitchen, use it before it goes bad, and find something to cook with it.
 
+**Live site:** https://smart-pantry-sand-pi.vercel.app
+
 Built with React and Express. It works on phones, tablets and computers, and runs on your own computer without a database or any API keys.
 
 ## Features
