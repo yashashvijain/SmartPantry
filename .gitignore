@@ -1,0 +1,18 @@
+# Dependencies and builds
+node_modules/
+dist/
+
+# Secrets: copy backend/.env.example to backend/.env and fill it in
+.env
+.env.*
+!.env.example
+
+# Saved accounts, sessions and pantry items (created when the app starts)
+backend/data/
+
+# Local files
+*.log
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json

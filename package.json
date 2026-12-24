@@ -1,0 +1,9 @@
+{
+  "name": "smart-pantry-root",
+  "version": "1.0.0",
+  "description": "Cozy Cottage Kitchen root dev setup",
+  "scripts": {
+    "dev": "node dev.js",
+    "seed": "node backend/scripts/seed.js"
+  }
+}
